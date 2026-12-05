@@ -27,11 +27,38 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install platform-34 + build-tools 34.0.0
-        run: sdkmanager --install "platforms;android-34" "build-tools;34.0.0"
+      # The runner image ships an Android SDK, but not always the exact
+      # platform/build-tools and not always complete. Use it when it has what we
+      # need, otherwise bootstrap our own copy with scripts/fetch-toolchain.sh.
+      # (android-actions/setup-android@v3 is deliberately NOT used: it fails with
+      #  "Failed to find package 'tools'" on current images.)
+      - name: Android SDK (preinstalled, else fetched)
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          have_sdk() {
+            [ -f "$1/platforms/android-34/android.jar" ] && [ -x "$1/build-tools/34.0.0/aapt2" ]
+          }
+          if have_sdk "$SDK"; then
+            echo "using preinstalled SDK: $SDK"
+          else
+            bins=$(ls -d "$SDK"/cmdline-tools/*/bin 2>/dev/null | head -1 || true)
+            if [ -n "${bins:-}" ]; then
+              PATH="$bins:$PATH"
+              yes 2>/dev/null | sdkmanager --sdk_root="$SDK" --licenses >/dev/null 2>&1 || true
+              sdkmanager --sdk_root="$SDK" "platforms;android-34" "build-tools;34.0.0" >/dev/null 2>&1 || true
+            fi
+          fi
+          if ! have_sdk "$SDK"; then
+            echo "preinstalled SDK unusable - bootstrapping our own"
+            chmod +x scripts/fetch-toolchain.sh
+            scripts/fetch-toolchain.sh
+            SDK="$HOME/.cache/sysbar-android/sdk"
+            echo "JAVA_HOME=$HOME/.cache/sysbar-android/jdk" >> "$GITHUB_ENV"
+          fi
+          test -f "$SDK/platforms/android-34/android.jar"
+          test -x "$SDK/build-tools/34.0.0/aapt2"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
 
       - name: Build
         run: |
