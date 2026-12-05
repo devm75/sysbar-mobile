@@ -10,6 +10,16 @@
     <string name="action_details">Allow details</string>
     <string name="action_battery">Keep alive</string>
     <string name="action_copy">Copy report</string>
+    <string name="action_icon">Status icon</string>
+    <string name="action_overlay">Floating text</string>
+    <string name="icon_mode_off">off</string>
+    <string name="icon_mode_ram">RAM</string>
+    <string name="icon_mode_cpu">CPU</string>
+    <string name="icon_mode_both">RAM+CPU</string>
+    <string name="overlay_on">on</string>
+    <string name="overlay_off">off</string>
+    <string name="toast_grant_overlay">Allow display over other apps, then tap Floating text again</string>
+    <string name="toast_start_monitor">Start the monitor first: the floating text lives inside it</string>
     <string name="toast_copied">Report copied to the clipboard</string>
     <string name="toast_battery_ok">Already unrestricted - service may still be killed until you enable Autostart</string>
     <string name="toast_no_settings">This ROM has no battery settings screen for apps</string>

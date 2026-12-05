@@ -48,6 +48,8 @@ public class MainActivity extends Activity {
     private TextView statusView;
     private TextView footnoteView;
     private Button serviceButton;
+    private Button iconButton;
+    private Button overlayButton;
     private CheckBox bootCheck;
 
     private Card networkCard;
@@ -161,6 +163,23 @@ public class MainActivity extends Activity {
             @Override
             public void onClick(View v) {
                 copyReport();
+            }
+        });
+
+        iconButton = (Button) findViewById(R.id.btn_icon);
+        overlayButton = (Button) findViewById(R.id.btn_overlay);
+
+        iconButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                cycleIconMode();
+            }
+        });
+
+        overlayButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toggleOverlay();
             }
         });
 
@@ -338,7 +357,7 @@ public class MainActivity extends Activity {
         boolean unrestricted = power != null && power.isIgnoringBatteryOptimizations(getPackageName());
 
         StringBuilder report = new StringBuilder(700);
-        report.append("Sysbar Mobile 1.1.0 report\n");
+        report.append("Sysbar Mobile 1.2.0 report\n");
         report.append(s.model).append(" · Android ").append(s.android).append('\n');
         report.append("label: ").append(s.label()).append('\n');
         report.append("monitor: ").append(MonitorService.isRunning() ? "running" : "stopped").append('\n');
@@ -356,6 +375,65 @@ public class MainActivity extends Activity {
             manager.setPrimaryClip(ClipData.newPlainText("Sysbar report", report.toString()));
             Toast.makeText(this, R.string.toast_copied, Toast.LENGTH_SHORT).show();
         }
+    }
+
+    /** Cycles the status-bar icon: off -> RAM -> CPU -> RAM+CPU -> off. */
+    private void cycleIconMode() {
+        int current = prefs.getInt(MonitorService.PREF_ICON_MODE, StatusIcon.MODE_BOTH);
+        prefs.edit().putInt(MonitorService.PREF_ICON_MODE, StatusIcon.next(current)).apply();
+        updateDisplayButtons();
+        MonitorService.refresh(this);
+    }
+
+    /** Shows/hides the floating text pill, asking for the overlay grant once. */
+    private void toggleOverlay() {
+        boolean wanted = !prefs.getBoolean(MonitorService.PREF_OVERLAY, false);
+
+        if (wanted && !OverlayText.canDraw(this)) {
+            prefs.edit().putBoolean(MonitorService.PREF_OVERLAY, true).apply();
+            updateDisplayButtons();
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (Throwable ignored) {
+                // some ROMs hide that screen; the toast below still explains it
+            }
+            Toast.makeText(this, R.string.toast_grant_overlay, Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        prefs.edit().putBoolean(MonitorService.PREF_OVERLAY, wanted).apply();
+        updateDisplayButtons();
+
+        if (!MonitorService.isRunning()) {
+            Toast.makeText(this, R.string.toast_start_monitor, Toast.LENGTH_LONG).show();
+        } else {
+            MonitorService.refresh(this);
+        }
+    }
+
+    private void updateDisplayButtons() {
+        if (iconButton == null || overlayButton == null) {
+            return;
+        }
+
+        int mode = StatusIcon.clamp(prefs.getInt(MonitorService.PREF_ICON_MODE, StatusIcon.MODE_BOTH));
+        String modeLabel;
+        if (mode == StatusIcon.MODE_RAM) {
+            modeLabel = getString(R.string.icon_mode_ram);
+        } else if (mode == StatusIcon.MODE_CPU) {
+            modeLabel = getString(R.string.icon_mode_cpu);
+        } else if (mode == StatusIcon.MODE_BOTH) {
+            modeLabel = getString(R.string.icon_mode_both);
+        } else {
+            modeLabel = getString(R.string.icon_mode_off);
+        }
+        iconButton.setText(getString(R.string.action_icon) + ": " + modeLabel);
+
+        boolean overlay = prefs.getBoolean(MonitorService.PREF_OVERLAY, false)
+                && OverlayText.canDraw(this);
+        overlayButton.setText(getString(R.string.action_overlay) + ": "
+                + getString(overlay ? R.string.overlay_on : R.string.overlay_off));
     }
 
     private void updateServiceUi() {
@@ -409,6 +487,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        updateDisplayButtons();
+        if (prefs.getBoolean(MonitorService.PREF_OVERLAY, false)
+                && OverlayText.canDraw(this) && MonitorService.isRunning()) {
+            MonitorService.refresh(this);      /* permission may have just been granted */
+        }
         ticking = true;
         handler.removeCallbacks(ticker);
         handler.post(ticker);

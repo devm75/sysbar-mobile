@@ -186,6 +186,44 @@ public final class Snapshot {
         return m + "m";
     }
 
+    /** Memory usage as a percentage, or -1 when unknown (used by the icon). */
+    public int memoryPercent() {
+        if (memUsed < 0 || memTotal <= 0) {
+            return -1;
+        }
+        return (int) Math.round(memUsed * 100.0 / memTotal);
+    }
+
+    /**
+     * What fits on one notification line: the two numbers most people want in
+     * the status bar area (RAM and CPU), plus the temperature when present.
+     */
+    public String headline() {
+        StringBuilder b = new StringBuilder(48);
+        b.append("RAM ").append(memUsed < 0 ? "N/A" : pctOf(memUsed, memTotal));
+        b.append(" · CPU ").append(pct(cpuPercent));
+        if (!Double.isNaN(cpuTempC)) {
+            b.append(' ').append(Math.round(cpuTempC)).append("°C");
+        }
+        return b.toString();
+    }
+
+    /** The remaining metrics, for the second (content) line of the notification. */
+    public String secondary() {
+        StringBuilder b = new StringBuilder(96);
+        b.append("↓ ").append(shortRate(rxBps)).append(" ↑ ").append(shortRate(txBps));
+        b.append("  ·  ").append(powerSegment());
+        if (diskUsed >= 0 && diskTotal > 0) {
+            b.append("  ·  DSK ").append(pctOf(diskUsed, diskTotal));
+        }
+        if (cellKnown && cellDbmKnown) {
+            b.append("  ·  ").append(cellTech).append(' ').append(cellDbm).append("dBm");
+        } else if (wifiKnown) {
+            b.append("  ·  WiFi ").append(wifiRssi).append("dBm");
+        }
+        return b.toString();
+    }
+
     // =====================================================================
     // the three rendered forms
     // =====================================================================

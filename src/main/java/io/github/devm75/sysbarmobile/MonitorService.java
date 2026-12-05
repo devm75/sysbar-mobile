@@ -7,6 +7,8 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -21,7 +23,10 @@ import android.os.Looper;
 public class MonitorService extends Service {
 
     public static final String PREF_START_ON_BOOT = "start_on_boot";
+    public static final String PREF_ICON_MODE = "status_icon_mode";
+    public static final String PREF_OVERLAY = "overlay_text";
     public static final String ACTION_STOP = "io.github.devm75.sysbarmobile.action.STOP";
+    public static final String ACTION_REFRESH = "io.github.devm75.sysbarmobile.action.REFRESH";
 
     private static final String CHANNEL_ID = "monitor";
     private static final int NOTIFICATION_ID = 4242;
@@ -31,6 +36,10 @@ public class MonitorService extends Service {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Sampler sampler;
+    private OverlayText overlay;
+    private int iconMode = StatusIcon.MODE_BOTH;
+    private boolean overlayWanted;
+    private Snapshot latest;
     private int ticks;
 
     public static boolean isRunning() {
@@ -50,11 +59,25 @@ public class MonitorService extends Service {
         context.stopService(new Intent(context, MonitorService.class));
     }
 
+    /** Re-read the display preferences after the dashboard changed them. */
+    public static void refresh(Context context) {
+        if (!running) {
+            return;
+        }
+        Intent intent = new Intent(context, MonitorService.class);
+        intent.setAction(ACTION_REFRESH);
+        context.startService(intent);
+    }
+
     private final Runnable ticker = new Runnable() {
         @Override
         public void run() {
             Snapshot snapshot = sampler.sample();
+            latest = snapshot;
             ticks++;
+            if (overlay != null && overlay.isShown()) {
+                overlay.update(snapshot.label());
+            }
             if (ticks % 2 == 0) {
                 NotificationManager manager =
                         (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -78,20 +101,41 @@ public class MonitorService extends Service {
     public void onCreate() {
         super.onCreate();
         sampler = new Sampler(this);
+        overlay = new OverlayText(this);
+        readPrefs();
         createChannel();
-        startForeground(NOTIFICATION_ID, buildNotification(sampler.sample()));
+
+        latest = sampler.sample();
+        startForeground(NOTIFICATION_ID, buildNotification(latest));
         running = true;
+
+        applyOverlay();
         handler.post(ticker);
         SysbarWidget.updateAll(this);
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+        String action = intent != null ? intent.getAction() : null;
+
+        if (ACTION_STOP.equals(action)) {
             stopForeground(true);
             stopSelf();
             return START_NOT_STICKY;
         }
+
+        if (ACTION_REFRESH.equals(action)) {
+            readPrefs();
+            applyOverlay();
+            if (latest != null) {
+                NotificationManager manager =
+                        (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                if (manager != null) {
+                    manager.notify(NOTIFICATION_ID, buildNotification(latest));
+                }
+            }
+        }
+
         return START_STICKY;
     }
 
@@ -99,8 +143,31 @@ public class MonitorService extends Service {
     public void onDestroy() {
         running = false;
         handler.removeCallbacksAndMessages(null);
+        if (overlay != null) {
+            overlay.hide();
+        }
         SysbarWidget.updateAll(this);
         super.onDestroy();
+    }
+
+    /** Display preferences live in the same SharedPreferences as the dashboard. */
+    private void readPrefs() {
+        SharedPreferences prefs = getSharedPreferences("sysbar", MODE_PRIVATE);
+        iconMode = StatusIcon.clamp(prefs.getInt(PREF_ICON_MODE, StatusIcon.MODE_BOTH));
+        overlayWanted = prefs.getBoolean(PREF_OVERLAY, false);
+    }
+
+    private void applyOverlay() {
+        if (overlay == null) {
+            return;
+        }
+        if (!overlayWanted || !OverlayText.canDraw(this)) {
+            overlay.hide();
+            return;
+        }
+        if (!overlay.show(latest != null ? latest.label() : "")) {
+            overlayWanted = false;      /* ROM refused the window */
+        }
     }
 
     private void createChannel() {
@@ -136,9 +203,19 @@ public class MonitorService extends Service {
                 ? new Notification.Builder(this, CHANNEL_ID)
                 : new Notification.Builder(this);
 
-        builder.setSmallIcon(R.drawable.ic_sysbar)
-                .setContentTitle(snapshot.label())
-                .setContentText(snapshot.widgetBody().replace('\n', ' '))
+        /* The status bar only has room for this icon: RAM/CPU digits or gauges,
+         * rendered at run time (Android does not allow text up there). */
+        Icon statusIcon = StatusIcon.build(this, iconMode,
+                snapshot.memoryPercent(), snapshot.cpuPercent);
+        if (statusIcon != null) {
+            builder.setSmallIcon(statusIcon);
+        } else {
+            builder.setSmallIcon(R.drawable.ic_sysbar);
+        }
+
+        builder.setContentTitle(snapshot.headline())
+                .setContentText(snapshot.secondary())
+                .setSubText(getString(R.string.notif_title))
                 .setStyle(new Notification.BigTextStyle().bigText(snapshot.summary()))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)

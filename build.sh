@@ -10,8 +10,8 @@
 set -eu
 
 APP_ID=io.github.devm75.sysbarmobile
-VERSION_NAME=1.1.0
-VERSION_CODE=2
+VERSION_NAME=1.2.0
+VERSION_CODE=3
 MIN_SDK=24
 TARGET_SDK=34
 

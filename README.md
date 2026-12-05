@@ -49,13 +49,39 @@ source is available. Nothing else in the app depends on it.
 * The dashboard, notification and widget all work without a single permission;
   only the signal/Wi-Fi details ask for one (section 4)
 
-## 3. Three surfaces, one app
+## 3. Where the numbers appear
 
-| Surface | What it does | How often it updates |
-|---|---|---|
-| **Dashboard** | cards in a responsive grid: 1 column on a phone, 2 on a tablet (`w600dp`), 3 on a large/landscape tablet (`w840dp`) | 1 s while visible |
-| **Ongoing notification** | the one-liner in the status bar, big-text detail on expand, `Stop` action | samples 1 s, repaints every 2 s |
-| **Home-screen widget** | headline + 3 compact rows, tap = refresh | self-refreshes every 5 s while the monitor runs, otherwise the system's 30-minute cycle or a tap |
+| Surface | What it shows | Where | Update rate |
+|---|---|---|---|
+| **Status-bar icon** | RAM digits, CPU digits or two gauges (RAM left, CPU right), rendered at run time | *inside* the status bar | 2 s |
+| **Notification** | line 1 `RAM 72% · CPU 23% 49°C`, line 2 network/power/disk/signal, big-text detail on expand, `Stop` action | notification shade | samples 1 s, repaints 2 s |
+| **Floating text** (opt-in) | the full one-liner, on top of every app | just under the status bar | 1 s |
+| **Dashboard** | cards in a responsive grid: 1 / 2 / 3 columns (`w600dp`, `w840dp`) | the app | 1 s |
+| **Home-screen widget** | headline + 3 compact rows | home screen | 5 s while the monitor runs, else 30 min / tap |
+
+Start the notification set with **Start monitor**; the icon and the floating pill
+only exist while that service runs.
+
+### Why the status bar cannot show text (unlike the GNOME app)
+
+Android's status bar belongs to the system: a third-party app cannot put a
+string in it (that `app_indicator_set_label()` call is a GNOME/AppIndicator
+feature). The only thing an app may place there is a notification's **small
+icon**. So the app does the maximum the platform allows:
+
+1. **Status icon** — tap the button to cycle `off → RAM → CPU → RAM+CPU`.
+   *RAM* and *CPU* draw the percentage as large digits; *RAM+CPU* draws two
+   vertical gauges. It is 24 dp, so digits stay legible from ~hdpi upwards.
+2. **Notification** — the collapsed row leads with `RAM …% · CPU …% °C`; pull
+   down for everything else. This is as close to "text in the status bar" as
+   Android gets.
+3. **Floating text** — the only way to see continuous *text* over other apps.
+   Tap **Floating text**, allow *display over other apps* once, and a small
+   pill with the full label sits under the status bar; tap it to open the app.
+
+The floating pill needs the `SYSTEM_ALERT_WINDOW` permission, cannot be drawn
+over the status bar itself (system windows are above app overlays), and is off
+by default.
 
 The notification is a foreground service (`specialUse` type), which is the
 Android equivalent of the desktop app's top-bar label: it keeps sampling with
@@ -89,7 +115,7 @@ footnote at the bottom tells you which one is missing.
 
 ```bash
 ./build.sh
-# built: build/sysbar-mobile-1.0.0.apk
+# built: build/sysbar-mobile-1.2.0.apk
 ```
 
 It runs the plain SDK pipeline: `aapt2` (resources + `R.java`) → `javac` →
@@ -140,7 +166,7 @@ tools/validate.sh
 ## 6. Install on a device
 
 ```bash
-adb install -r build/sysbar-mobile-1.0.0.apk
+adb install -r build/sysbar-mobile-1.2.0.apk
 ```
 
 or copy the `.apk` to the device and tap it (allow *Install unknown apps* for the
@@ -222,10 +248,10 @@ Other Redmi specifics:
 
 ## 9. Sharing it with someone else
 
-The APK is self-contained (48 KB, no libraries), so sharing means sharing one
+The APK is self-contained (52 KB, no libraries), so sharing means sharing one
 file:
 
-1. send `build/sysbar-mobile-1.0.0.apk` (Telegram/Drive/email/USB);
+1. send `build/sysbar-mobile-1.2.0.apk` (Telegram/Drive/email/USB);
 2. they tap it, allow *Install unknown apps* for whatever app opened it, done;
 3. Play Protect may warn because it is not from the Play Store — *Install
    anyway* is expected for a self-built, debug-signed APK.

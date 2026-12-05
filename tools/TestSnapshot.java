@@ -41,6 +41,9 @@ public final class TestSnapshot {
         s.android = "14 (API 34)";
 
         System.out.println("LABEL    : " + s.label());
+        System.out.println("HEADLINE : " + s.headline() + "   (status bar / collapsed notification line)");
+        System.out.println("SECOND   : " + s.secondary() + "   (second line)");
+        System.out.println("MEM%     : " + s.memoryPercent() + "   (drives the status-bar icon)");
         System.out.println("--- widget body ---");
         System.out.println(s.widgetBody());
         System.out.println("--- summary ---");
@@ -54,6 +57,7 @@ public final class TestSnapshot {
 
         Snapshot empty = new Snapshot();
         System.out.println("EMPTY    : " + empty.label());
+        System.out.println("EMPTY-HL : " + empty.headline() + "  /  " + empty.secondary());
         System.out.println("--- empty widget body ---");
         System.out.println(empty.widgetBody());
 
