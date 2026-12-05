@@ -45,20 +45,28 @@ for tool in "$BT/aapt2" "$BT/d8" "$BT/zipalign" "$BT/apksigner" "$PLATFORM" "$JA
 done
 
 OUT=build
-rm -rf "$OUT/gen" "$OUT/classes" "$OUT/dex" "$OUT/res" "$OUT/AndroidManifest.xml"
-mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex" "$OUT/res"
+TMPOUT="$OUT/tmp"
+GEN="$TMPOUT/gen"
+CLASSES="$TMPOUT/classes"
+DEX="$TMPOUT/dex"
+UNSIGNED="$TMPOUT/app-unsigned.apk"
+ALIGNED="$TMPOUT/app-aligned.apk"
+MANIFEST="$TMPOUT/AndroidManifest.xml"
+
+rm -rf "$TMPOUT"
+mkdir -p "$GEN" "$CLASSES" "$DEX"
 
 echo "== 1/6 manifest (inject package for the Gradle-less pipeline) =="
-sed "s|<manifest |<manifest package=\"$APP_ID\" |" src/main/AndroidManifest.xml > "$OUT/AndroidManifest.xml"
+sed "s|<manifest |<manifest package=\"$APP_ID\" |" src/main/AndroidManifest.xml > "$MANIFEST"
 
 echo "== 2/6 resources =="
-"$BT/aapt2" compile --dir src/main/res -o "$OUT/res.zip"
+"$BT/aapt2" compile --dir src/main/res -o "$TMPOUT/res.zip"
 "$BT/aapt2" link \
-    -o "$OUT/app-unsigned.apk" \
+    -o "$UNSIGNED" \
     -I "$PLATFORM" \
-    --manifest "$OUT/AndroidManifest.xml" \
-    -R "$OUT/res.zip" \
-    --java "$OUT/gen" \
+    --manifest "$MANIFEST" \
+    -R "$TMPOUT/res.zip" \
+    --java "$GEN" \
     --min-sdk-version "$MIN_SDK" \
     --target-sdk-version "$TARGET_SDK" \
     --version-code "$VERSION_CODE" \
@@ -66,31 +74,31 @@ echo "== 2/6 resources =="
     --auto-add-overlay
 
 echo "== 3/6 javac =="
-find src/main/java "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
+find src/main/java "$GEN" -name '*.java' > "$TMPOUT/sources.txt"
 "$JAVAC" -nowarn -Xlint:-options -source 8 -target 8 \
     -bootclasspath "$PLATFORM" \
-    -d "$OUT/classes" \
-    @"$OUT/sources.txt"
+    -d "$CLASSES" \
+    @"$TMPOUT/sources.txt"
 
 echo "== 4/6 dex =="
 # shellcheck disable=SC2046
 "$BT/d8" --lib "$PLATFORM" --min-api "$MIN_SDK" --debug \
-    --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
+    --output "$DEX" $(find "$CLASSES" -name '*.class')
 
 echo "== 5/6 add classes.dex to the apk =="
 if command -v zip >/dev/null 2>&1; then
-    ( cd "$OUT/dex" && zip -q -X "$(pwd)/../app-unsigned.apk" classes.dex )
+    ( cd "$DEX" && zip -q -X "$(pwd)/../app-unsigned.apk" classes.dex )
 elif command -v python3 >/dev/null 2>&1; then
-    python3 - "$OUT/app-unsigned.apk" "$OUT/dex/classes.dex" <<'PY'
+    python3 - "$UNSIGNED" "$DEX/classes.dex" <<'PY'
 import sys, zipfile
 apk, dex = sys.argv[1], sys.argv[2]
 with zipfile.ZipFile(apk, 'a', zipfile.ZIP_DEFLATED) as z:
     z.write(dex, 'classes.dex')
 PY
 else
-    ( cd "$OUT/dex" && "${JAVA_HOME:-}/bin/jar" uf "../app-unsigned.apk" classes.dex )
+    ( cd "$DEX" && "${JAVA_HOME:-}/bin/jar" uf "../app-unsigned.apk" classes.dex )
 fi
-"$BT/zipalign" -f 4 "$OUT/app-unsigned.apk" "$OUT/app-aligned.apk"
+"$BT/zipalign" -f 4 "$UNSIGNED" "$ALIGNED"
 
 echo "== 6/6 sign =="
 KEYSTORE="${SYSBAR_KEYSTORE:-$HOME/.android/debug.keystore}"
@@ -106,7 +114,7 @@ APK="$OUT/sysbar-mobile-$VERSION_NAME.apk"
     --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \
     --ks-key-alias androiddebugkey \
     --min-sdk-version "$MIN_SDK" \
-    --out "$APK" "$OUT/app-aligned.apk"
+    --out "$APK" "$ALIGNED"
 "$BT/apksigner" verify --print-certs "$APK" | head -4
 
 echo

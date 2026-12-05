@@ -72,12 +72,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: sysbar-mobile-apk
-          path: build/*.apk
+          path: build/sysbar-mobile-*.apk
           if-no-files-found: error
 
       - name: Attach the APK to the GitHub release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: build/*.apk
+          files: build/sysbar-mobile-*.apk
           generate_release_notes: true
