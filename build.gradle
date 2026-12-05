@@ -1,0 +1,28 @@
+// Single-module build: the repository root *is* the app module, which keeps the
+// same src/main/... layout that build.sh uses for the Gradle-less pipeline.
+plugins {
+    id 'com.android.application' version '8.5.2'
+}
+
+android {
+    namespace 'io.github.devm75.sysbarmobile'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'io.github.devm75.sysbarmobile'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    // No BuildConfig fields are used, and there are no AndroidX libraries.
+    buildFeatures {
+        buildConfig false
+    }
+}

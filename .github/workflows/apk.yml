@@ -1,0 +1,56 @@
+name: Build APK
+
+# Builds the APK with the same Gradle-less pipeline as build.sh (aapt2 -> javac
+# -> d8 -> zipalign -> apksigner), validates the manifest/dex and the JVM-side
+# formatting, and attaches the APK to every v* tag release.
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    name: build.sh (no Gradle)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install platform-34 + build-tools 34.0.0
+        run: sdkmanager --install "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Build
+        run: |
+          chmod +x build.sh scripts/fetch-toolchain.sh tools/validate.sh
+          ./build.sh
+
+      - name: Validate (manifest, dex, formatting)
+        run: ./tools/validate.sh
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: sysbar-mobile-apk
+          path: build/*.apk
+          if-no-files-found: error
+
+      - name: Attach the APK to the GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/*.apk
+          generate_release_notes: true

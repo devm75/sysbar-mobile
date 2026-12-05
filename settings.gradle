@@ -1,0 +1,18 @@
+// Gradle build for Android Studio users. The app has zero library dependencies,
+// so this file only needs the Android Gradle Plugin.
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "sysbar-mobile"

@@ -1,0 +1,25 @@
+# build output
+build/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# signing material - never commit
+*.keystore
+*.jks
+keystore.properties
+
+# Gradle / Android Studio
+.gradle/
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# toolchain cache if someone unpacks it inside the project
+.cache/
+dl/
