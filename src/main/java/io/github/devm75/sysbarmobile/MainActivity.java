@@ -133,7 +133,7 @@ public class MainActivity extends Activity {
                 if (MonitorService.isRunning()) {
                     MonitorService.stop(MainActivity.this);
                 } else {
-                    MonitorService.start(MainActivity.this);
+                    startMonitor();
                 }
                 handler.postDelayed(new Runnable() {
                     @Override
@@ -357,11 +357,17 @@ public class MainActivity extends Activity {
         boolean unrestricted = power != null && power.isIgnoringBatteryOptimizations(getPackageName());
 
         StringBuilder report = new StringBuilder(700);
-        report.append("Sysbar Mobile 1.2.0 report\n");
+        report.append("Sysbar Mobile 1.3.0 report\n");
         report.append(s.model).append(" · Android ").append(s.android).append('\n');
         report.append("label: ").append(s.label()).append('\n');
         report.append("monitor: ").append(MonitorService.isRunning() ? "running" : "stopped").append('\n');
         report.append("battery mode: ").append(unrestricted ? "unrestricted" : "optimised").append('\n');
+        report.append("status icon: ")
+                .append(prefs.getInt(MonitorService.PREF_ICON_MODE, MonitorService.DEFAULT_ICON_MODE))
+                .append(" (0=off 1=ram 2=cpu 3=both)").append('\n');
+        report.append("notifications enabled: ")
+                .append(MonitorService.notificationsEnabled(this)).append('\n');
+        report.append("overlay allowed: ").append(OverlayText.canDraw(this)).append('\n');
         report.append("permissions: phone-state=").append(granted(Manifest.permission.READ_PHONE_STATE))
                 .append(" location=").append(granted(Manifest.permission.ACCESS_FINE_LOCATION))
                 .append(" notifications=")
@@ -379,7 +385,7 @@ public class MainActivity extends Activity {
 
     /** Cycles the status-bar icon: off -> RAM -> CPU -> RAM+CPU -> off. */
     private void cycleIconMode() {
-        int current = prefs.getInt(MonitorService.PREF_ICON_MODE, StatusIcon.MODE_BOTH);
+        int current = prefs.getInt(MonitorService.PREF_ICON_MODE, MonitorService.DEFAULT_ICON_MODE);
         prefs.edit().putInt(MonitorService.PREF_ICON_MODE, StatusIcon.next(current)).apply();
         updateDisplayButtons();
         MonitorService.refresh(this);
@@ -417,7 +423,8 @@ public class MainActivity extends Activity {
             return;
         }
 
-        int mode = StatusIcon.clamp(prefs.getInt(MonitorService.PREF_ICON_MODE, StatusIcon.MODE_BOTH));
+        int mode = StatusIcon.clamp(
+                prefs.getInt(MonitorService.PREF_ICON_MODE, MonitorService.DEFAULT_ICON_MODE));
         String modeLabel;
         if (mode == StatusIcon.MODE_RAM) {
             modeLabel = getString(R.string.icon_mode_ram);
@@ -439,8 +446,42 @@ public class MainActivity extends Activity {
     private void updateServiceUi() {
         boolean running = MonitorService.isRunning();
         serviceButton.setText(running ? R.string.action_stop : R.string.action_start);
-        statusView.setText(running ? R.string.status_running : R.string.status_stopped);
-        statusView.setTextColor(getColor(running ? R.color.accent : R.color.muted));
+
+        if (!running) {
+            statusView.setText(R.string.status_stopped);
+            statusView.setTextColor(getColor(R.color.muted));
+            return;
+        }
+
+        /* Without the notification there is no status-bar icon at all, so say so
+         * instead of pretending everything is fine. */
+        boolean visible = MonitorService.notificationsEnabled(this);
+        statusView.setText(visible ? R.string.status_running : R.string.status_blocked);
+        statusView.setTextColor(getColor(visible ? R.color.accent : R.color.danger));
+    }
+
+    /** Starts the monitor, making sure the notification (and its icon) can show. */
+    private void startMonitor() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && !granted(Manifest.permission.POST_NOTIFICATIONS)) {
+            Toast.makeText(this, R.string.toast_notifications_needed, Toast.LENGTH_LONG).show();
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                    REQUEST_DETAILS);
+        } else if (!MonitorService.notificationsEnabled(this)) {
+            Toast.makeText(this, R.string.toast_notifications_blocked, Toast.LENGTH_LONG).show();
+            openNotificationSettings();
+        }
+        MonitorService.start(this);
+    }
+
+    private void openNotificationSettings() {
+        try {
+            Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+            startActivity(intent);
+        } catch (Throwable ignored) {
+            // ROM without that screen
+        }
     }
 
     /** Asks for the optional permissions; every metric degrades to N/A without them. */

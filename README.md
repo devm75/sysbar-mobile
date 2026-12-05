@@ -199,6 +199,9 @@ the app or spams the UI.
 
 | Symptom | Cause / fix |
 |---|---|
+| **nothing** in the status bar | 1) Android 13+: *notifications* are denied → the foreground notification and its icon are hidden entirely; the dashboard now says `monitor running · notifications blocked`; 2) the monitor is not started; 3) on MIUI/HyperOS the ROM may substitute the app icon for bitmap notification icons |
+| a dot or two flat bars instead of digits | the icon is in `RAM+CPU` (gauge) mode — tap **Status icon** until it reads `RAM` or `CPU` |
+| digits but too small to read | that is the platform size limit (~18 dp); use the **Floating text** pill or pull the notification down for the full line |
 | `GPU N/A` | normal — Android has no public GPU utilisation API and vendor sysfs is usually SELinux-blocked |
 | `PWR N/A` / no watts | the fuel gauge does not expose `CURRENT_NOW`, or it reports 0 while idle; unplug/replug and it appears |
 | `CPU N/A` temperature | sysfs thermal zones unreadable for apps on that ROM |

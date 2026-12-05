@@ -32,18 +32,47 @@ public class MonitorService extends Service {
     private static final int NOTIFICATION_ID = 4242;
     private static final long TICK_MS = 1000L;
 
+    /** Digits, not gauges: at ~18 dp the gauges read as two meaningless bars. */
+    public static final int DEFAULT_ICON_MODE = StatusIcon.MODE_RAM;
+
     private static volatile boolean running = false;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Sampler sampler;
     private OverlayText overlay;
-    private int iconMode = StatusIcon.MODE_BOTH;
+    private int iconMode = DEFAULT_ICON_MODE;
     private boolean overlayWanted;
     private Snapshot latest;
     private int ticks;
 
     public static boolean isRunning() {
         return running;
+    }
+
+    /**
+     * TRUE when this app may actually show its notification - and therefore its
+     * status-bar icon. On Android 13+ a denied POST_NOTIFICATIONS permission
+     * hides the whole foreground notification, which is invisible from inside
+     * the service, so the dashboard checks this explicitly.
+     */
+    public static boolean notificationsEnabled(Context context) {
+        try {
+            NotificationManager manager =
+                    (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (manager == null || !manager.areNotificationsEnabled()) {
+                return false;
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel channel = manager.getNotificationChannel(CHANNEL_ID);
+                if (channel != null
+                        && channel.getImportance() == NotificationManager.IMPORTANCE_NONE) {
+                    return false;
+                }
+            }
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     public static void start(Context context) {
@@ -153,7 +182,7 @@ public class MonitorService extends Service {
     /** Display preferences live in the same SharedPreferences as the dashboard. */
     private void readPrefs() {
         SharedPreferences prefs = getSharedPreferences("sysbar", MODE_PRIVATE);
-        iconMode = StatusIcon.clamp(prefs.getInt(PREF_ICON_MODE, StatusIcon.MODE_BOTH));
+        iconMode = StatusIcon.clamp(prefs.getInt(PREF_ICON_MODE, DEFAULT_ICON_MODE));
         overlayWanted = prefs.getBoolean(PREF_OVERLAY, false);
     }
 

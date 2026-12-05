@@ -74,14 +74,18 @@ public final class StatusIcon {
         int value = Math.max(0, Math.min(100, percent));
         String text = percent < 0 ? "--" : String.valueOf(value);
 
-        paint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+        paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         paint.setTextAlign(Paint.Align.CENTER);
-        paint.setStyle(Paint.Style.FILL);
+        /* FILL_AND_STROKE keeps the strokes alive: the status bar squeezes the
+         * bitmap to ~18 dp, and pure fills turn into grey mush at that size. */
+        paint.setStyle(Paint.Style.FILL_AND_STROKE);
+        paint.setStrokeJoin(Paint.Join.ROUND);
+        paint.setStrokeWidth(Math.max(1f, size * 0.035f));
 
-        float textSize = size * 0.74f;
+        float textSize = size * 0.88f;
         paint.setTextSize(textSize);
 
-        float maxWidth = size * 0.96f;
+        float maxWidth = size * 0.98f;
         float width = paint.measureText(text);
         if (width > maxWidth && width > 0f) {
             paint.setTextSize(textSize * (maxWidth / width));
@@ -94,17 +98,17 @@ public final class StatusIcon {
     }
 
     private static void drawGauges(Canvas canvas, int size, int ramPercent, int cpuPercent) {
-        float barWidth = size * 0.30f;
-        float gap = size * 0.14f;
-        float top = size * 0.16f;
-        float bottom = size * 0.86f;
+        float barWidth = size * 0.34f;
+        float gap = size * 0.10f;
+        float top = size * 0.12f;
+        float bottom = size * 0.88f;
         float left = size / 2f - gap / 2f - barWidth;
         float right = size / 2f + gap / 2f;
-        float radius = barWidth * 0.35f;
+        float radius = barWidth * 0.30f;
 
         Paint outline = new Paint(Paint.ANTI_ALIAS_FLAG);
         outline.setStyle(Paint.Style.STROKE);
-        outline.setStrokeWidth(Math.max(1f, size * 0.05f));
+        outline.setStrokeWidth(Math.max(1.5f, size * 0.055f));
         outline.setColor(Color.WHITE);
 
         Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);

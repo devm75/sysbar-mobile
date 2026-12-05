@@ -4,6 +4,9 @@
 
     <string name="status_stopped">monitor stopped</string>
     <string name="status_running">monitor running</string>
+    <string name="status_blocked">monitor running · notifications blocked</string>
+    <string name="toast_notifications_needed">Grant notifications: Android hides the status-bar icon without them</string>
+    <string name="toast_notifications_blocked">Notifications are blocked for this app - enable them to see the icon</string>
 
     <string name="action_start">Start monitor</string>
     <string name="action_stop">Stop monitor</string>
