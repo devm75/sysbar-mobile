@@ -22,12 +22,16 @@ if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ]; then
     export PATH
 fi
 
-APK="${1:-build/sysbar-mobile-1.0.0.apk}"
+if [ -n "${1:-}" ]; then
+    APK="$1"
+else
+    APK=$(ls build/sysbar-mobile-*.apk 2>/dev/null | head -1 || true)
+fi
 OUT="${TMPDIR:-/tmp}/sysbar-validate"
 mkdir -p "$OUT"
 
-if [ ! -f "$APK" ]; then
-    echo "validate.sh: $APK not found - run ./build.sh first" >&2
+if [ -z "${APK:-}" ] || [ ! -f "$APK" ]; then
+    echo "validate.sh: no APK found - run ./build.sh first" >&2
     exit 1
 fi
 

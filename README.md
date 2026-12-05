@@ -6,7 +6,7 @@ dependency and **without the `INTERNET` permission** (the app physically cannot
 send anything anywhere).
 
 ```
-↓ 1.2M ↑ 321K  |  RAM 5.8/8.0G 72%  |  CPU 23%  |  BAT 87% 3W  |  DSK 119.2/465.7G 26%  |  5G -89dBm  |  WiFi -52dBm
+↓ 1.2M ↑ 321K  |  RAM 5.8/8.0G 72%  |  CPU 23% 48°C  |  BAT 87% 3W  |  DSK 119.2/465.7G 26%  |  5G -89dBm  |  WiFi -52dBm
 ```
 
 That one line is the notification title, the widget headline and the top of the

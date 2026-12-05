@@ -202,6 +202,9 @@ public final class Snapshot {
             b.append(' ').append(pctOf(memUsed, memTotal));
         }
         b.append(SEP).append("CPU ").append(pct(cpuPercent));
+        if (!Double.isNaN(cpuTempC)) {
+            b.append(' ').append(Math.round(cpuTempC)).append("°C");
+        }
         b.append(SEP).append(powerSegment());
         b.append(SEP).append("DSK ");
         if (diskUsed < 0 || diskTotal <= 0) {
@@ -330,6 +333,9 @@ public final class Snapshot {
         b.append("RAM ").append(memUsed < 0 ? "N/A"
                 : gib(memUsed) + "/" + gib(memTotal) + "G " + pctOf(memUsed, memTotal));
         b.append("   CPU ").append(pct(cpuPercent));
+        if (!Double.isNaN(cpuTempC)) {
+            b.append(' ').append(Math.round(cpuTempC)).append("°C");
+        }
         b.append('\n');
         b.append(powerSegment()).append("   DSK ").append(diskUsed < 0 ? "N/A"
                 : gib(diskUsed) + "/" + gib(diskTotal) + "G " + pctOf(diskUsed, diskTotal));

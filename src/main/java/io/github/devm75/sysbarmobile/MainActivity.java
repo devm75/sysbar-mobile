@@ -338,7 +338,7 @@ public class MainActivity extends Activity {
         boolean unrestricted = power != null && power.isIgnoringBatteryOptimizations(getPackageName());
 
         StringBuilder report = new StringBuilder(700);
-        report.append("Sysbar Mobile 1.0.0 report\n");
+        report.append("Sysbar Mobile 1.1.0 report\n");
         report.append(s.model).append(" · Android ").append(s.android).append('\n');
         report.append("label: ").append(s.label()).append('\n');
         report.append("monitor: ").append(MonitorService.isRunning() ? "running" : "stopped").append('\n');
