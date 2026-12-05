@@ -53,7 +53,7 @@ UNSIGNED="$TMPOUT/app-unsigned.apk"
 ALIGNED="$TMPOUT/app-aligned.apk"
 MANIFEST="$TMPOUT/AndroidManifest.xml"
 
-rm -rf "$TMPOUT"
+rm -rf "$OUT"
 mkdir -p "$GEN" "$CLASSES" "$DEX"
 
 echo "== 1/6 manifest (inject package for the Gradle-less pipeline) =="
